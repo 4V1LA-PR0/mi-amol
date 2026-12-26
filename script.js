@@ -34,14 +34,14 @@ const $ = (id) => document.getElementById(id),
 const N = [
   [
     "El bosque de los michis",
-    "Busca 5 gatitos escondidos entre los arbustos.",
+    "Busca 8 gatitos escondidos entre los arbustos.",
     "#24134a",
     "#35205f",
   ],
-  ["El jardín eterno", "Recoge 8 tulipanes morados.", "#3b2168", "#53338a"],
+  ["El jardín eterno", "Recoge 14 tulipanes morados.", "#3b2168", "#53338a"],
   [
     "La playa de medianoche",
-    "Atrapa 6 estrellas que caen sobre las olas.",
+    "Atrapa 10 estrellas que caen sobre las olas.",
     "#17134a",
     "#3b2a7a",
   ],
@@ -53,28 +53,56 @@ const N = [
   ],
   [
     "La galaxia del amor",
-    "Reúne 5 luces para descubrir la estrella final.",
+    "Reúne 8 luces para descubrir la estrella final.",
     "#0d0524",
     "#2b0f52",
   ],
 ];
 const Q = [
   [
-    "Tengo agujas pero no coso. ¿Qué soy?",
-    ["Un reloj", "Un erizo de mar", "Un suéter"],
-    0,
-  ],
-  [
-    "Cuanto más le quitas, más grande es. ¿Qué es?",
-    ["Una vela", "Un hoyo", "Un pastel"],
+    "Si me nombras, desaparezco. ¿Qué soy?",
+    ["La sombra", "El silencio", "Un sueño", "El eco"],
     1,
   ],
   [
-    "Se da sin perderlo y vale más si es sincero.",
-    ["Un globo", "Un secreto", "Un abrazo"],
+    "Un padre tiene 4 hijas y cada hija tiene 1 hermano. ¿Cuántos hijos tiene en total?",
+    ["8", "6", "5", "4"],
     2,
   ],
+  [
+    "Vas en una carrera y pasas al segundo. ¿En qué lugar quedas?",
+    ["Primero", "Segundo", "Tercero", "Último"],
+    1,
+  ],
 ];
+
+/* ===== DIFICULTAD ===== */
+const TIEMPOS = [30, 22, 45, 30, 32]; // segundos de cada nivel; súbelos si es muy difícil
+const CASTIGO = 8; // segundos que se pierden al fallar un acertijo
+const VELOCIDAD_LUCES = 45; // movimiento de las luces de la galaxia
+let tiempo = 0;
+
+function moverLuces() {
+  if (L !== 4) return;
+  for (const o of items) {
+    if (o.got || o.last) continue;
+    o.x0 = o.x0 || o.x;
+    o.x = Math.max(
+      20,
+      Math.min(340, o.x0 + Math.sin((T * VELOCIDAD_LUCES) / 30 + o.ph) * 45),
+    );
+  }
+}
+
+function reloj(dt) {
+  if (need().every((o) => o.got)) return;
+  tiempo -= dt;
+  hud();
+  if (tiempo <= 0)
+    show("<h1>Se acabó el tiempo</h1><p>Lumi confía en ti. ¡Otra vez! 💜</p>", [
+      ["Reintentar", () => start(L)],
+    ]);
+}
 
 /* ===== 3. IMÁGENES Y MÚSICA ===== */
 // Tus archivos: si alguno falta, se usa el dibujo original
@@ -154,18 +182,19 @@ function start(n) {
     for (let i = 0; i < c; i++) items.push({ ...spot(), ...extra });
   };
   if (n == 0) {
-    add(5, { cat: 1 });
-    add(5, {});
+    add(8, { cat: 1 });
+    add(8, {});
   }
-  if (n == 1) add(8);
-  if (n == 2) add(6);
+  if (n == 1) add(14);
+  if (n == 2) add(10);
   if (n == 3)
     items = [
       [80, 150],
       [280, 240],
       [120, 360],
     ].map(([x, y], i) => ({ x, y, q: i }));
-  if (n == 4) add(5);
+  if (n == 4) add(8);
+  tiempo = TIEMPOS[n];
   hud();
   show(
     `<h1>${N[n][0]}</h1><p>${N[n][1]}</p><p>Toca y arrastra para caminar, o usa las flechas.</p>`,
@@ -178,7 +207,7 @@ function need() {
 function hud() {
   const a = need();
   $("hud").innerHTML =
-    `<b>${N[L][0]}</b>Nivel ${L + 1} de 5: ${a.filter((o) => o.got).length}/${a.length} ${msg}`;
+    `<b>${N[L][0]}</b>Nivel ${L + 1} de 5: ${a.filter((o) => o.got).length}/${a.length} · ⏳ ${Math.max(0, Math.ceil(tiempo))}s ${msg}`;
 }
 function done() {
   if (L < 4)
@@ -197,7 +226,9 @@ function riddle(o) {
       t,
       () => {
         if (i != ok) {
-          $("no").textContent = "Casi. Intenta otra vez 💜";
+          tiempo -= CASTIGO;
+          hud();
+          $("no").textContent = "Casi. Pierdes unos segundos 💜";
           return;
         }
         o.got = 1;
@@ -296,7 +327,7 @@ function girl(x, y) {
 }
 
 /* Estrellas que caen en la playa */
-const VELOCIDAD_ESTRELLAS = 90; // más alto = caen más rápido
+const VELOCIDAD_ESTRELLAS = 150; // más alto = caen más rápido
 
 function caerEstrellas(dt) {
   if (L !== 2) return;
@@ -317,18 +348,12 @@ const CADA_CUANTO_COMETA = 3; // segundos
 
 function adornosGalaxia() {
   if (L !== 4) return;
-  // Lunas: [x, y, tamaño]
-  for (const [x, y, t] of [
-    [55, 70, 70],
-    [320, 250, 40],
-    [60, 390, 30],
-  ]) {
-    if (ok(LUNA)) pinta(LUNA, x, y, t, t);
-    else {
-      circ(x, y, t / 2, "#fbeec1");
-      circ(x + t / 5, y - t / 8, t / 2.4, "#3a1766");
-    }
-  }
+  // Tu luna: posición y tamaño
+  const LUNA_X = 70;
+  const LUNA_Y = 90;
+  const LUNA_TAMANO = 90;
+  if (ok(LUNA)) pinta(LUNA, LUNA_X, LUNA_Y, LUNA_TAMANO, LUNA_TAMANO);
+  else circ(LUNA_X, LUNA_Y, LUNA_TAMANO / 2, "#fbeec1");
   // El cometa cruza el cielo durante 1.5 segundos
   const paso = (T % CADA_CUANTO_COMETA) / 1.5;
   if (paso > 1) return;
@@ -456,7 +481,11 @@ function loop(t) {
       touch(o);
     }
   }
-  if (!busy) caerEstrellas(dt);
+  if (!busy) {
+    caerEstrellas(dt);
+    moverLuces();
+    reloj(dt);
+  }
   scene();
   adornosGalaxia();
   items.forEach(item);
